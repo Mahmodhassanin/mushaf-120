@@ -1,0 +1,51 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>المصحف الملوّن</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#6b5215">
+<style>
+body{margin:0;background:#f4efe2;font-family:sans-serif;padding-bottom:64px}
+#wrap{overflow:auto;direction:ltr}canvas{display:block;width:100%;background:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#6b5215}
+button{flex:1;font-size:15px;padding:10px 2px;border:0;border-radius:8px;background:#fff8e6;color:#3b2d08}
+#idx{position:fixed;inset:0;background:#f4efe2;color:#222;overflow:auto;padding:12px;display:none;z-index:2}
+#idx button{display:block;width:100%;margin:4px 0;text-align:right;padding:10px}
+h3{margin:12px 0 4px}#msg{text-align:center;padding:30px;color:#444}
+</style></head><body>
+<div id="msg">جارٍ تحميل المصحف…</div><div id="wrap"><canvas id="c"></canvas></div><div id="idx"></div>
+<nav><button id="next">التالي</button><button id="menu">الفهرس</button><button id="num">–</button><button id="zoom">تكبير</button><button id="prev">السابق</button></nav>
+<script type="module">
+import * as pdfjs from './pdf.min.mjs';
+pdfjs.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';
+const $=id=>document.getElementById(id), c=$('c'), Z=[1,1.6,2.2];
+let doc,page=1,z=0,task;
+try{page=+localStorage.getItem('mushaf120-page')||1}catch{}
+async function draw(){
+  task?.cancel();
+  const p=await doc.getPage(page), w=innerWidth*Z[z];
+  const s=Math.min(w*devicePixelRatio,2600)/p.getViewport({scale:1}).width, v=p.getViewport({scale:s});
+  c.width=v.width;c.height=v.height;c.style.width=Z[z]*100+'%';
+  task=p.render({canvasContext:c.getContext('2d'),viewport:v});
+  try{await task.promise}catch{return}
+  $('wrap').scrollLeft=1e5;
+}
+function go(n){if(!doc)return;page=Math.max(1,Math.min(doc.numPages,n));try{localStorage.setItem('mushaf120-page',page)}catch{}
+  $('num').textContent=page+' / '+doc.numPages;scrollTo(0,0);draw()}
+$('next').onclick=()=>go(page+1);$('prev').onclick=()=>go(page-1);
+$('zoom').onclick=()=>{z=(z+1)%Z.length;draw()};
+$('num').onclick=()=>{const b=$('idx');if(!doc)return;b.innerHTML='<h3>انتقل إلى صفحة</h3><input type="number" min="1" max="120" style="font-size:18px;width:100px"> <span></span>';
+  const i=b.querySelector('input'),ok=document.createElement('button');ok.textContent='انتقال';ok.onclick=()=>{b.style.display='none';go(+i.value||page)};b.append(ok);close(b);b.style.display='block'};
+function close(b){const x=document.createElement('button');x.textContent='✕ إغلاق';x.onclick=()=>b.style.display='none';b.prepend(x)}
+$('menu').onclick=async()=>{if(!doc)return;const b=$('idx');b.innerHTML='';close(b);
+  for(const g of await doc.getOutline()){const h=document.createElement('h3');h.textContent=g.title;b.append(h);
+    for(const it of g.items){const e=document.createElement('button');e.textContent=it.title;
+      e.onclick=async()=>{const d=typeof it.dest=='string'?await doc.getDestination(it.dest):it.dest;b.style.display='none';
+        go((typeof d[0]=='number'?d[0]:await doc.getPageIndex(d[0]))+1)};b.append(e)}}
+  b.style.display='block'};
+let x,y;
+c.addEventListener('touchstart',e=>{x=e.touches.length==1?e.touches[0].clientX:null;y=e.touches[0].clientY},{passive:true});
+c.addEventListener('touchend',e=>{if(x==null||z||visualViewport.scale>1.05)return;const t=e.changedTouches[0],dx=t.clientX-x;
+  if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(t.clientY-y))go(page+(dx>0?1:-1))});
+let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth!=lw){lw=innerWidth;doc&&draw()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+try{doc=await pdfjs.getDocument({url:'quran.pdf',isEvalSupported:false}).promise;$('msg').remove();go(page)}
+catch{$('msg').textContent='تعذّر تحميل المصحف. تأكد من رفع ملف quran.pdf ثم أعد المحاولة.'}
+</script></body></html>
