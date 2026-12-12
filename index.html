@@ -6,12 +6,13 @@ body{margin:0;background:#f4efe2;font-family:sans-serif;padding-bottom:64px}
 #wrap{overflow:auto;direction:ltr}canvas{display:block;width:100%;background:#fff}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#6b5215}
 button{flex:1;font-size:15px;padding:10px 2px;border:0;border-radius:8px;background:#fff8e6;color:#3b2d08}
+body.full{padding:0}body.full nav{display:none}body.full #wrap{min-height:100vh;display:flex;flex-direction:column;justify-content:safe center}
 #idx{position:fixed;inset:0;background:#f4efe2;color:#222;overflow:auto;padding:12px;display:none;z-index:2}
 #idx button{display:block;width:100%;margin:4px 0;text-align:right;padding:10px}
 h3{margin:12px 0 4px}#msg{text-align:center;padding:30px;color:#444}
 </style></head><body>
 <div id="msg">جارٍ تحميل المصحف…</div><div id="wrap"><canvas id="c"></canvas></div><div id="idx"></div>
-<nav><button id="next">التالي</button><button id="menu">الفهرس</button><button id="num">–</button><button id="zoom">تكبير</button><button id="prev">السابق</button></nav>
+<nav><button id="next">التالي</button><button id="menu">الفهرس</button><button id="num">–</button><button id="fs">ملء الشاشة</button><button id="zoom">تكبير</button><button id="prev">السابق</button></nav>
 <script type="module">
 import * as pdfjs from './pdf.min.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';
@@ -40,6 +41,12 @@ $('menu').onclick=async()=>{if(!doc)return;const b=$('idx');b.innerHTML='';close
       e.onclick=async()=>{const d=typeof it.dest=='string'?await doc.getDestination(it.dest):it.dest;b.style.display='none';
         go((typeof d[0]=='number'?d[0]:await doc.getPageIndex(d[0]))+1)};b.append(e)}}
   b.style.display='block'};
+const root=document.documentElement;
+function full(on){document.body.classList.toggle('full',on);
+  try{const r=on?root.requestFullscreen?.({navigationUI:'hide'}):document.fullscreenElement&&document.exitFullscreen();r?.catch(()=>{})}catch{}}
+$('fs').onclick=()=>full(true);
+c.addEventListener('click',()=>{if(document.body.classList.contains('full'))full(false)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('full')});
 let x,y;
 c.addEventListener('touchstart',e=>{x=e.touches.length==1?e.touches[0].clientX:null;y=e.touches[0].clientY},{passive:true});
 c.addEventListener('touchend',e=>{if(x==null||z||visualViewport.scale>1.05)return;const t=e.changedTouches[0],dx=t.clientX-x;
