@@ -8,7 +8,7 @@ nav{position:fixed;bottom:0;left:0;right:0;padding-bottom:calc(4px + env(safe-ar
 button{flex:1;font-size:13px;padding:8px 2px;border:0;border-radius:7px;background:#fff8e6;color:#3b2d08;font-family:inherit}
 button.on{background:#e5b93c;font-weight:bold}body.full :is(#bar,#sub,nav){display:none}
 #stage{position:relative;overflow:auto;direction:ltr}#pg{position:relative}canvas{display:block;width:100%}
-#ov div{position:absolute;mix-blend-mode:multiply}#ov .cv{mix-blend-mode:normal;background:#fff;border-bottom:1px dashed #bbb}
+#ov{position:absolute;inset:0;mix-blend-mode:multiply}#ov div{position:absolute}#ov .cv{mix-blend-mode:normal;background:#fff;border-bottom:1px dashed #bbb}
 #info{position:fixed;left:0;right:0;text-align:center;direction:rtl;font-size:9px;line-height:11px;color:#8a7440;pointer-events:none}
 #pane{position:fixed;inset:45px 0 52px;background:#f8f4e8;overflow:auto;padding:12px;display:none}
 #pane button{flex:none;margin:3px;padding:9px 12px}#pane .row{display:block;width:calc(100% - 6px);text-align:right}
@@ -18,7 +18,7 @@ input{font-size:16px;padding:6px;border:1px solid #bba;border-radius:6px}input[t
 #pane #tap{position:absolute;inset:45px;border-radius:50%;font-size:44px;background:#6b5215;color:#fff}
 @font-face{font-family:Q;src:url(quran.ttf)}
 #pg{container-type:inline-size}
-#ov .hd{mix-blend-mode:multiply;display:flex;align-items:center;justify-content:center;gap:24cqw;direction:rtl;font:2.3cqw/1 Q,serif;color:#6b4e0c;background:linear-gradient(90deg,#f3e2a9,#fffaf0 35%,#fffaf0 65%,#f3e2a9);border:2px double #9a7b2f;border-radius:1.5cqw;white-space:nowrap}
+#ov .hd{display:flex;align-items:center;justify-content:center;gap:24cqw;direction:rtl;font:2.3cqw/1 Q,serif;color:#6b4e0c;background:linear-gradient(90deg,#f3e2a9,#fffaf0 35%,#fffaf0 65%,#f3e2a9);border:2px double #9a7b2f;border-radius:1.5cqw;white-space:nowrap}
 .hd span::before{content:'❁ ۞ '}.hd span::after{content:' ۞ ❁'}
 #rtm{position:absolute;left:15%;top:1.1%;font:1.9cqw/1.4 sans-serif;color:#8a7440;direction:rtl;pointer-events:none}
 .ay{font:25px/2.3 Q,serif;background:#fff;border-radius:8px;padding:6px 10px;margin:6px 0;text-align:right;direction:rtl}.ay i{font-style:normal}
@@ -27,7 +27,7 @@ select{font-size:16px;padding:6px;border-radius:6px}
 p.z{font-size:19px;line-height:1.9;text-align:center}
 </style></head><body>
 <div id="bar"></div><div id="sub"></div>
-<div id="stage"><div id="pg"><canvas id="c"></canvas><div id="ov"></div><div id="rtm"></div></div></div><div id="info"></div><div id="pane"></div>
+<div id="stage"><div id="pg"><canvas id="c"></canvas><div id="ov"></div><div id="rtm"></div></div></div><div id="info"></div><div id="msg" style="text-align:center;padding:24px;line-height:2">جارٍ تحميل المصحف…</div><div id="pane"></div>
 <nav><button id="next">التالي</button><button id="menu">الفهرس</button><button id="num">–</button><button id="fs">ملء الشاشة</button><button id="zoom">تكبير</button><button id="prev">السابق</button></nav>
 <script type="module">
 import * as pdfjs from './pdf.min.mjs';
@@ -177,6 +177,13 @@ setInterval(()=>{if(!V||document.hidden)return;const now=new Date(),d=day();
   $('info').textContent=tab=='read'&&pane.style.display!='block'?text:''},1000);
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-try{[doc,V,T,H,M]=await Promise.all([pdfjs.getDocument({url:'quran.pdf',isEvalSupported:false}).promise,fetch('verses.json').then(r=>r.json()),fetch('texts.json').then(r=>r.json()),fetch('heads.json').then(r=>r.json()),fetch('memo.json').then(r=>r.json())]);show('read');go(page)}
-catch{$('info').textContent='تعذّر التحميل. تأكد من رفع كل الملفات ثم أعد المحاولة.'}
+navigator.storage?.persist?.().catch(()=>{});
+// تحميل كل ملف مع إعادة المحاولة عند ضعف الاتصال
+async function load(u){for(let i=0;;i++){try{const r=await fetch(u);if(!r.ok)throw Error(u+' ('+r.status+')');return await(u.endsWith('.json')?r.json():r.arrayBuffer())}
+  catch(e){if(i==3)throw Error(u+': '+e.message);await new Promise(f=>setTimeout(f,1500*(i+1)))}}}
+function fail(e){const m=$('msg');m.textContent='تعذّر تحميل المصحف. ';m.append(el('br'),el('small',e.message,{dir:'ltr'}),el('br'),btn('إعادة المحاولة',()=>location.reload()));
+  addEventListener('online',()=>location.reload(),{once:true})}
+try{const [pdf,...data]=await Promise.all(['quran.pdf','verses2.json','texts.json','heads.json','memo.json'].map(load));
+  [V,T,H,M]=data;doc=await pdfjs.getDocument({data:pdf,isEvalSupported:false}).promise;$('msg').remove();show('read');go(page)}
+catch(e){fail(e)}
 </script></body></html>
